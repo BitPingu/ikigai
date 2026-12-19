@@ -8,6 +8,7 @@ import 'package:ikigai/providers/date_provider.dart';
 import 'package:ikigai/providers/quest_provider.dart';
 import 'package:ikigai/providers/player_provider.dart';
 import 'package:ikigai/providers/skill_activity_provider.dart';
+import 'package:ikigai/providers/skill_provider.dart';
 import 'package:ikigai/widgets/app_card.dart';
 import 'package:ikigai/widgets/app_progress_bar.dart';
 
@@ -27,7 +28,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     // Determines the greeting based on the current time.
     final now = DateTime.now();
-
     final hour = now.hour;
 
     if (hour >= 5 && hour < 12) {
@@ -75,7 +75,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       skillActivityProvider.select((notifier) => notifier.getPlayerStreak()),
     );
 
-    // Provides access to daily quest progress.
+    // Provides access to quest progress.
     final completedQuestCount = ref.watch(
       questProvider.select((notifier) => notifier.completedQuestCount),
     );
@@ -89,15 +89,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       questProvider.select((notifier) => notifier.quests),
     );
 
+    // Retrieves the player's available skills.
+    final skills = ref.watch(
+      skillProvider.select((notifier) => notifier.skills),
+    );
+
+    // Retrieves up to three skills for the dashboard.
+    final displayedSkills = skills.take(3).toList();
+
     // Retrieves up to three active quests for the dashboard.
     final activeQuests = quests
         .where((quest) => !quest.isDone)
         .take(3)
         .toList();
 
-    // Calculates progress toward completing daily quests.
+    // Calculates progress toward completing quests.
     final progress = totalQuestCount == 0
-        ? 1.0
+        ? 0.0
         : (completedQuestCount / totalQuestCount).clamp(0.0, 1.0);
 
     return Scaffold(
@@ -161,16 +169,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                           ],
                         ),
-
                         const SizedBox(height: 8),
-
                         Text(
                           'Simulated date: ${DateFormat.yMMMMd().format(currentDate)}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
-
                         const SizedBox(height: 12),
-
                         Row(
                           children: [
                             Expanded(
@@ -197,7 +201,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ],
                     ),
                   ),
-
                   const SizedBox(height: 20),
                 ],
 
@@ -224,9 +227,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ).colorScheme.onSecondaryContainer,
                         ),
                       ),
-
                       const SizedBox(width: 16),
-
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,31 +272,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                               ],
                             ),
-
                             const SizedBox(height: 2),
-
                             Text(
                               'Adventurer',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
-
                             const SizedBox(height: 6),
-
-                            // Displays the player's current EXP.
                             Text(
                               '${player.exp} / $expToNextLevel EXP',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
-
                             const SizedBox(height: 8),
-
-                            // Displays progress toward the next level.
                             AppProgressBar(value: levelProgress),
-
                             const SizedBox(height: 8),
-
-                            // Displays the player's current activity streak.
                             Row(
                               children: [
                                 Icon(
@@ -320,9 +310,115 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 20),
 
-                // Displays the daily quests section.
+                // Displays the player's skills.
                 Text(
-                  "Today's quests",
+                  'Your skills',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                AppCard(
+                  padding: const EdgeInsets.all(16),
+                  onTap: () => context.push('/skills'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${skills.length} ${skills.length == 1 ? 'skill' : 'skills'}',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                          ),
+                          Row(
+                            children: [
+                              Text(
+                                'View all',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.chevron_right,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+
+                      if (displayedSkills.isEmpty)
+                        Text(
+                          'No skills yet. Start developing a new skill!',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        )
+                      else
+                        ...displayedSkills.asMap().entries.map((entry) {
+                          final index = entry.key;
+                          final skill = entry.value;
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      skill.name,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Lv. ${skill.level} · ${skill.exp} / ${skill.expToNextLevel} EXP',
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              AppProgressBar(
+                                value: skill.levelProgress.clamp(0.0, 1.0),
+                              ),
+                              if (index < displayedSkills.length - 1)
+                                const SizedBox(height: 16),
+                            ],
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Displays the quests section.
+                Text(
+                  'Your quests',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -369,10 +465,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 12),
 
-                      // Displays progress toward completing daily quests.
+                      // Displays progress toward completing quests.
                       TweenAnimationBuilder<double>(
                         tween: Tween<double>(end: progress),
                         duration: const Duration(milliseconds: 250),
@@ -383,12 +478,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                       const SizedBox(height: 12),
 
-                      // Displays active quests or an empty state.
                       if (activeQuests.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Text(
-                            'No active quests. Great work!',
+                            'No active quests. Start a new adventure!',
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         )
@@ -397,13 +491,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           final index = entry.key;
                           final quest = entry.value;
 
+                          // Retrieves the skills associated with this quest.
+                          final questSkills = skills
+                              .where(
+                                (skill) => quest.skillIds.contains(skill.id),
+                              )
+                              .map((skill) => skill.name)
+                              .toList();
+
                           return Column(
                             children: [
                               Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
+                                  vertical: 10,
                                 ),
                                 child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Icon(
                                       Icons.circle_outlined,
@@ -414,29 +517,67 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
-                                      child: Text(
-                                        quest.title,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyMedium,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            quest.title,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodyMedium,
+                                          ),
+                                          if (questSkills.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Develops: ${questSkills.join(', ')}',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        ],
                                       ),
                                     ),
-                                    Text(
-                                      '+${quest.exp} EXP',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.primary,
+                                    const SizedBox(width: 8),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          '+${quest.playerExpReward} EXP',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.primary,
+                                              ),
+                                        ),
+                                        if (quest.skillExpReward > 0)
+                                          Text(
+                                            '+${quest.skillExpReward} Skill EXP',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                           ),
+                                      ],
                                     ),
                                   ],
                                 ),
                               ),
-
                               if (index < activeQuests.length - 1)
                                 const Divider(
                                   height: 1,
@@ -494,9 +635,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
-
                     const SizedBox(width: 12),
-
                     Expanded(
                       child: AppCard(
                         child: Column(
