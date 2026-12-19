@@ -81,6 +81,19 @@ class SkillActivityNotifier extends ChangeNotifier {
     return null;
   }
 
+  // Checks whether an activity is scheduled for the current day.
+  bool isActivityScheduledToday(String activityId) {
+    final activity = getActivity(activityId);
+
+    if (activity == null) return false;
+
+    // Activities without a schedule can be completed any day.
+    if (activity.scheduledDays.isEmpty) return true;
+
+    // DateTime.weekday uses 1 for Monday through 7 for Sunday.
+    return activity.scheduledDays.contains(currentDate.weekday);
+  }
+
   // Deletes an activity without removing its completion history.
   void deleteActivity(String activityId) {
     final index = _activities.indexWhere(
@@ -104,6 +117,9 @@ class SkillActivityNotifier extends ChangeNotifier {
     if (skill == null) return;
 
     final now = currentDate;
+
+    // Prevents completion on an unscheduled day.
+    if (!isActivityScheduledToday(activityId)) return;
 
     // Prevents an activity from being completed more than once per day.
     final alreadyCompleted = _completions.any((completion) {

@@ -232,6 +232,10 @@ class SkillDetailScreen extends ConsumerWidget {
                       (completion) => completion.activityId == activity.id,
                     );
 
+                    final isScheduled = ref
+                        .read(skillActivityProvider)
+                        .isActivityScheduledToday(activity.id);
+
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: AppCard(
@@ -268,6 +272,35 @@ class SkillDetailScreen extends ConsumerWidget {
                                           fontWeight: FontWeight.w600,
                                         ),
                                   ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    activity.scheduledDays.isEmpty
+                                        ? 'Every day'
+                                        : [
+                                                'Mon',
+                                                'Tue',
+                                                'Wed',
+                                                'Thu',
+                                                'Fri',
+                                                'Sat',
+                                                'Sun',
+                                              ]
+                                              .asMap()
+                                              .entries
+                                              .where(
+                                                (entry) => activity
+                                                    .scheduledDays
+                                                    .contains(entry.key + 1),
+                                              )
+                                              .map((entry) => entry.value)
+                                              .join(', '),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -289,13 +322,17 @@ class SkillDetailScreen extends ConsumerWidget {
                               )
                             else
                               FilledButton(
-                                onPressed: () {
-                                  // Records completion and awards EXP.
-                                  ref
-                                      .read(skillActivityProvider)
-                                      .completeActivity(activity.id);
-                                },
-                                child: const Text('Complete'),
+                                onPressed: isScheduled
+                                    ? () {
+                                        // Records completion and awards EXP.
+                                        ref
+                                            .read(skillActivityProvider)
+                                            .completeActivity(activity.id);
+                                      }
+                                    : null,
+                                child: Text(
+                                  isScheduled ? 'Complete' : 'Not scheduled',
+                                ),
                               ),
 
                             // Activity management options.
