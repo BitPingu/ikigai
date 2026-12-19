@@ -8,16 +8,16 @@ import 'package:ikigai/providers/quest_provider.dart';
 import 'package:ikigai/providers/skill_provider.dart';
 import 'package:ikigai/widgets/app_button.dart';
 
-class QuestScreen extends ConsumerStatefulWidget {
+class QuestDetailScreen extends ConsumerStatefulWidget {
   final String? questId;
 
-  const QuestScreen({super.key, this.questId});
+  const QuestDetailScreen({super.key, this.questId});
 
   @override
-  ConsumerState<QuestScreen> createState() => _QuestScreenState();
+  ConsumerState<QuestDetailScreen> createState() => _QuestDetailScreenState();
 }
 
-class _QuestScreenState extends ConsumerState<QuestScreen> {
+class _QuestDetailScreenState extends ConsumerState<QuestDetailScreen> {
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
 

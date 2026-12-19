@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-class Navbar extends StatelessWidget {
+import 'package:ikigai/providers/scroll_to_top_provider.dart';
+
+class Navbar extends ConsumerWidget {
   final Widget child;
 
   const Navbar({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final selectedIndex = _getSelectedIndex(context);
 
     return Scaffold(
       // Displays the currently selected screen.
@@ -16,8 +20,14 @@ class Navbar extends StatelessWidget {
 
       // Provides navigation between the main screens.
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _getSelectedIndex(context),
+        selectedIndex: selectedIndex,
         onDestinationSelected: (int index) {
+          // Scrolls to the top when the current destination is tapped again.
+          if (index == selectedIndex) {
+            ref.read(scrollToTopProvider).scrollToTop(index);
+            return;
+          }
+
           switch (index) {
             case 0:
               context.go('/');

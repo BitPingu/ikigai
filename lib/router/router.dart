@@ -5,9 +5,9 @@ import 'package:ikigai/router/custom_transition_page.dart';
 import 'package:ikigai/screens/home_screen.dart';
 import 'package:ikigai/screens/skills_screen.dart';
 import 'package:ikigai/screens/skill_detail_screen.dart';
-import 'package:ikigai/screens/quest_screen.dart';
+import 'package:ikigai/screens/quest_detail_screen.dart';
 import 'package:ikigai/screens/quests_screen.dart';
-import 'package:ikigai/screens/user_screen.dart';
+import 'package:ikigai/screens/character_screen.dart';
 import 'package:ikigai/widgets/navbar.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -70,7 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 buildPageWithDefaultTransition<void>(
                   context: context,
                   state: state,
-                  child: const UserScreen(),
+                  child: const CharacterScreen(),
                 ),
           ),
 
@@ -81,7 +81,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 buildPageWithDefaultTransition<void>(
                   context: context,
                   state: state,
-                  child: QuestScreen(),
+                  child: QuestDetailScreen(),
                 ),
           ),
 
@@ -92,7 +92,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 buildPageWithDefaultTransition<void>(
                   context: context,
                   state: state,
-                  child: QuestScreen(questId: state.pathParameters['questId']),
+                  child: QuestDetailScreen(
+                    questId: state.pathParameters['questId'],
+                  ),
                 ),
           ),
         ],

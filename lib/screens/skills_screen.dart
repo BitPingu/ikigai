@@ -6,6 +6,7 @@ import 'package:ikigai/models/skill.dart';
 import 'package:ikigai/providers/skill_provider.dart';
 import 'package:ikigai/providers/date_provider.dart';
 import 'package:ikigai/providers/skill_activity_provider.dart';
+import 'package:ikigai/providers/scroll_to_top_provider.dart';
 import 'package:ikigai/widgets/app_card.dart';
 import 'package:ikigai/widgets/app_progress_bar.dart';
 
@@ -18,6 +19,26 @@ class SkillsScreen extends ConsumerStatefulWidget {
 
 class _SkillsScreenState extends ConsumerState<SkillsScreen> {
   SkillCategory? _selectedCategory;
+  final ScrollController _scrollController = ScrollController();
+  late final ScrollToTopController _scrollToTopController;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Registers the Skills screen's scroll controller.
+    _scrollToTopController = ref.read(scrollToTopProvider);
+    _scrollToTopController.register(1, _scrollController);
+  }
+
+  @override
+  void dispose() {
+    // Unregisters the Skills screen's scroll controller.
+    _scrollToTopController.unregister(1, _scrollController);
+
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,137 +117,198 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Screen heading and add skill button.
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: CustomScrollView(
+          controller: _scrollController,
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              floating: false,
+              automaticallyImplyLeading: false,
+              expandedHeight: 100,
+              toolbarHeight: 56,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 20),
+                  child: FilledButton.icon(
+                    onPressed: _showAddSkillDialog,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Add Skill'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      textStyle: Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                      visualDensity: VisualDensity.standard,
+                    ),
+                  ),
+                ),
+              ],
+              flexibleSpace: LayoutBuilder(
+                builder: (context, constraints) {
+                  const expandedHeight = 100.0;
+                  const toolbarHeight = 56.0;
+
+                  final collapseProgress =
+                      ((expandedHeight - constraints.maxHeight) /
+                              (expandedHeight - toolbarHeight))
+                          .clamp(0.0, 1.0);
+
+                  final titleFontSize = 24.0 - (4.0 * collapseProgress);
+                  final topSpacing = 4.0 * (1 - collapseProgress);
+
+                  return ClipRect(
+                    child: Stack(
+                      children: [
+                        // Keep the title aligned with the toolbar.
+                        Positioned(
+                          left: 20,
+                          top: topSpacing + (toolbarHeight - titleFontSize) / 2,
+                          child: Text(
+                            'Skills',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  fontSize: titleFontSize,
+                                  height: 1,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                        ),
+
+                        // Fade the subtitle away as the app bar collapses.
+                        Positioned(
+                          left: 20,
+                          right: 20,
+                          top: 60 - (collapseProgress * 8),
+                          child: Opacity(
+                            opacity: 1 - collapseProgress,
+                            child: Text(
+                              'Develop your abilities and track your progress.',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+
+            // Remaining scrollable screen content.
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // Displays skills with activities scheduled for today.
                     Text(
-                      'Skills',
-                      style: Theme.of(context).textTheme.headlineMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                      "Today's focus",
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    FilledButton.icon(
-                      onPressed: _showAddSkillDialog,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add Skill'),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      'Activities scheduled for today.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
+
+                    const SizedBox(height: 12),
+
+                    if (todayFocusSkills.isEmpty)
+                      AppCard(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Center(
+                            child: Text(
+                              'No activities scheduled for today.',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      ...todayFocusSkills.map(
+                        (entry) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _buildSkillCard(
+                            context,
+                            entry.skill,
+                            'Scheduled today',
+                            activityCount: entry.activityCount,
+                            completedCount: entry.completedCount,
+                          ),
+                        ),
+                      ),
+
+                    const SizedBox(height: 12),
+
+                    // Displays the user's complete skill collection.
+                    Text(
+                      'All skills',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // Category filters.
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildCategoryFilter(label: 'All', category: null),
+                          ...SkillCategory.values.map(
+                            (category) => _buildCategoryFilter(
+                              label: category.displayName,
+                              category: category,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Displays the matching skills or an empty state.
+                    if (filteredSkills.isEmpty)
+                      _buildEmptyState(context, skills.isEmpty)
+                    else
+                      ...filteredSkills.map(
+                        (skill) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _buildSkillCard(
+                            context,
+                            skill,
+                            skillStatuses[skill.id]!,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  'Develop your abilities and track your progress.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Displays skills with activities scheduled for today.
-                Text(
-                  "Today's focus",
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
-
-                const SizedBox(height: 4),
-
-                Text(
-                  'Activities scheduled for today.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                if (todayFocusSkills.isEmpty)
-                  AppCard(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Center(
-                        child: Text(
-                          'No activities scheduled for today.',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  ...todayFocusSkills.map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildSkillCard(
-                        context,
-                        entry.skill,
-                        'Scheduled today',
-                        activityCount: entry.activityCount,
-                        completedCount: entry.completedCount,
-                      ),
-                    ),
-                  ),
-
-                const SizedBox(height: 12),
-
-                // Displays the user's complete skill collection.
-                Text(
-                  'All skills',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                ),
-
-                const SizedBox(height: 12),
-
-                // Category filters.
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildCategoryFilter(label: 'All', category: null),
-                      ...SkillCategory.values.map(
-                        (category) => _buildCategoryFilter(
-                          label: category.displayName,
-                          category: category,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Displays the matching skills or an empty state.
-                if (filteredSkills.isEmpty)
-                  _buildEmptyState(context, skills.isEmpty)
-                else
-                  ...filteredSkills.map(
-                    (skill) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildSkillCard(
-                        context,
-                        skill,
-                        skillStatuses[skill.id]!,
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -483,95 +565,121 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
 
   // Opens a dialog for creating a new skill.
   Future<void> _showAddSkillDialog() async {
-    final nameController = TextEditingController();
-    final descriptionController = TextEditingController();
-    SkillCategory selectedCategory = SkillCategory.physical;
-
-    final skillProviderNotifier = ref.read(skillProvider);
-
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Add skill'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameController,
-                      autofocus: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Skill name',
-                        hintText: 'e.g. Programming',
-                      ),
-                    ),
+      builder: (dialogContext) => const _AddSkillDialog(),
+    );
+  }
+}
 
-                    const SizedBox(height: 12),
+// Dialog for creating a new skill.
+class _AddSkillDialog extends ConsumerStatefulWidget {
+  const _AddSkillDialog();
 
-                    TextField(
-                      controller: descriptionController,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Description',
-                        hintText: 'What do you want to improve?',
-                      ),
-                    ),
+  @override
+  ConsumerState<_AddSkillDialog> createState() => _AddSkillDialogState();
+}
 
-                    const SizedBox(height: 12),
+class _AddSkillDialogState extends ConsumerState<_AddSkillDialog> {
+  late final TextEditingController _nameController;
+  late final TextEditingController _descriptionController;
 
-                    DropdownButtonFormField<SkillCategory>(
-                      initialValue: selectedCategory,
-                      decoration: const InputDecoration(labelText: 'Category'),
-                      items: SkillCategory.values.map((category) {
-                        return DropdownMenuItem(
-                          value: category,
-                          child: Text(category.displayName),
-                        );
-                      }).toList(),
-                      onChanged: (category) {
-                        if (category == null) return;
+  SkillCategory _selectedCategory = SkillCategory.physical;
 
-                        setDialogState(() {
-                          selectedCategory = category;
-                        });
-                      },
-                    ),
-                  ],
-                ),
+  @override
+  void initState() {
+    super.initState();
+
+    _nameController = TextEditingController();
+    _descriptionController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _descriptionController.dispose();
+
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add skill'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nameController,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Skill name',
+                hintText: 'e.g. Programming',
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    final name = nameController.text.trim();
+            ),
 
-                    if (name.isEmpty) return;
+            const SizedBox(height: 12),
 
-                    // Creates the skill using the provider's ID generator.
-                    skillProviderNotifier.addSkill(
-                      Skill(
-                        id: skillProviderNotifier.generateSkillId(),
-                        name: name,
-                        description: descriptionController.text.trim(),
-                        category: selectedCategory,
-                      ),
-                    );
+            TextField(
+              controller: _descriptionController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Description',
+                hintText: 'What do you want to improve?',
+              ),
+            ),
 
-                    Navigator.pop(dialogContext);
-                  },
-                  child: const Text('Add skill'),
-                ),
-              ],
+            const SizedBox(height: 12),
+
+            DropdownButtonFormField<SkillCategory>(
+              initialValue: _selectedCategory,
+              decoration: const InputDecoration(labelText: 'Category'),
+              items: SkillCategory.values.map((category) {
+                return DropdownMenuItem(
+                  value: category,
+                  child: Text(category.displayName),
+                );
+              }).toList(),
+              onChanged: (category) {
+                if (category == null) return;
+
+                setState(() {
+                  _selectedCategory = category;
+                });
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final name = _nameController.text.trim();
+
+            if (name.isEmpty) return;
+
+            // Creates the skill using the provider's ID generator.
+            final skillProviderNotifier = ref.read(skillProvider);
+
+            skillProviderNotifier.addSkill(
+              Skill(
+                id: skillProviderNotifier.generateSkillId(),
+                name: name,
+                description: _descriptionController.text.trim(),
+                category: _selectedCategory,
+              ),
             );
+
+            Navigator.pop(context);
           },
-        );
-      },
+          child: const Text('Add skill'),
+        ),
+      ],
     );
   }
 }
