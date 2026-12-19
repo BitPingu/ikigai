@@ -34,18 +34,24 @@ void main() {
       addTearDown(container.dispose);
     });
 
-    test('allows activities without a schedule to be completed any day', () {
-      final skillNotifier = container.read(skillProvider);
-      final activityNotifier = container.read(skillActivityProvider);
+    // Creates a skill for activity tests.
+    void createSkill() {
+      container
+          .read(skillProvider)
+          .addSkill(
+            const Skill(
+              id: skillId,
+              name: 'Programming',
+              description: 'Improve programming skills',
+              category: SkillCategory.intellectual,
+            ),
+          );
+    }
 
-      skillNotifier.addSkill(
-        const Skill(
-          id: skillId,
-          name: 'Programming',
-          description: 'Improve programming skills',
-          category: SkillCategory.intellectual,
-        ),
-      );
+    test('allows activities without a schedule to be completed any day', () {
+      createSkill();
+
+      final activityNotifier = container.read(skillActivityProvider);
 
       activityNotifier.addActivity(
         const SkillActivity(
@@ -63,17 +69,9 @@ void main() {
     });
 
     test('only allows activities to be completed on scheduled days', () {
-      final skillNotifier = container.read(skillProvider);
-      final activityNotifier = container.read(skillActivityProvider);
+      createSkill();
 
-      skillNotifier.addSkill(
-        const Skill(
-          id: skillId,
-          name: 'Programming',
-          description: 'Improve programming skills',
-          category: SkillCategory.intellectual,
-        ),
-      );
+      final activityNotifier = container.read(skillActivityProvider);
 
       activityNotifier.addActivity(
         const SkillActivity(
@@ -111,17 +109,10 @@ void main() {
     });
 
     test('does not award EXP or record completion on unscheduled days', () {
-      final skillNotifier = container.read(skillProvider);
-      final activityNotifier = container.read(skillActivityProvider);
+      createSkill();
 
-      skillNotifier.addSkill(
-        const Skill(
-          id: skillId,
-          name: 'Programming',
-          description: 'Improve programming skills',
-          category: SkillCategory.intellectual,
-        ),
-      );
+      final activityNotifier = container.read(skillActivityProvider);
+      final skillNotifier = container.read(skillProvider);
 
       activityNotifier.addActivity(
         const SkillActivity(
@@ -148,6 +139,76 @@ void main() {
       expect(activityNotifier.completions, isEmpty);
       expect(skillNotifier.getSkill(skillId)!.exp, 0);
       expect(container.read(playerProvider).player.exp, 0);
+    });
+
+    test('awards EXP to both the skill and player', () {
+      createSkill();
+
+      final activityNotifier = container.read(skillActivityProvider);
+      final skillNotifier = container.read(skillProvider);
+
+      activityNotifier.addActivity(
+        const SkillActivity(
+          id: activityId,
+          skillId: skillId,
+          title: 'Practice coding',
+          expReward: 20,
+        ),
+      );
+
+      activityNotifier.completeActivity(activityId);
+
+      expect(skillNotifier.getSkill(skillId)!.exp, 20);
+      expect(container.read(playerProvider).player.exp, 20);
+    });
+
+    test(
+      'prevents an activity from being completed more than once per day',
+      () {
+        createSkill();
+
+        final activityNotifier = container.read(skillActivityProvider);
+
+        activityNotifier.addActivity(
+          const SkillActivity(
+            id: activityId,
+            skillId: skillId,
+            title: 'Practice coding',
+            expReward: 20,
+          ),
+        );
+
+        activityNotifier.completeActivity(activityId);
+        activityNotifier.completeActivity(activityId);
+
+        expect(activityNotifier.completions.length, 1);
+        expect(container.read(skillProvider).getSkill(skillId)!.exp, 20);
+        expect(container.read(playerProvider).player.exp, 20);
+      },
+    );
+
+    test('records the activity title and EXP earned in completion history', () {
+      createSkill();
+
+      final activityNotifier = container.read(skillActivityProvider);
+
+      activityNotifier.addActivity(
+        const SkillActivity(
+          id: activityId,
+          skillId: skillId,
+          title: 'Practice coding',
+          expReward: 25,
+        ),
+      );
+
+      activityNotifier.completeActivity(activityId);
+
+      final completion = activityNotifier.completions.single;
+
+      expect(completion.activityId, activityId);
+      expect(completion.skillId, skillId);
+      expect(completion.activityTitle, 'Practice coding');
+      expect(completion.expEarned, 25);
     });
   });
 }

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import 'package:ikigai/models/quest.dart';
 import 'package:ikigai/providers/quest_provider.dart';
-import 'package:ikigai/widgets/app_button.dart';
 import 'package:ikigai/widgets/app_section_header.dart';
 import 'package:ikigai/widgets/quest_tile.dart';
 
@@ -186,22 +185,39 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Screen heading.
-              Text('Quests', style: Theme.of(context).textTheme.headlineMedium),
+              // Screen heading and add quest button.
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Quests',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () => context.push('/new-quest'),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add Quest'),
+                  ),
+                ],
+              ),
 
               const SizedBox(height: 8),
 
               Text(
                 'Complete quests and earn EXP as you progress.',
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               // Displays overall quest completion progress.
               AppSectionHeader(
@@ -228,7 +244,7 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
                 },
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               // Displays the active quest count beside the section heading.
               AppSectionHeader(
@@ -238,181 +254,116 @@ class _QuestsScreenState extends ConsumerState<QuestsScreen> {
 
               const SizedBox(height: 4),
 
-              // Displays active quests and completed quest history.
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Displays the animated active quest list.
-                      SizedBox(
-                        child: Stack(
-                          children: [
-                            AnimatedList.separated(
-                              key: _listKey,
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              initialItemCount: _displayedQuests.length,
-                              itemBuilder: (context, index, animation) {
-                                final quest = _displayedQuests[index];
+              // Displays the animated active quest list.
+              Stack(
+                children: [
+                  AnimatedList(
+                    key: _listKey,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    initialItemCount: _displayedQuests.length,
+                    itemBuilder: (context, index, animation) {
+                      final quest = _displayedQuests[index];
 
-                                return QuestTile(
-                                  key: ValueKey(quest.id),
-                                  quest: quest,
-                                  animation: animation,
-                                  onClicked: () => _completeQuest(quest),
-                                );
-                              },
-                              separatorBuilder: (context, index, animation) {
-                                return SizeTransition(
-                                  sizeFactor: animation,
-                                  child: const Divider(
-                                    height: 1,
-                                    thickness: 0.5,
-                                    color: Color(0xFFEAE6DB),
-                                  ),
-                                );
-                              },
-                              removedSeparatorBuilder:
-                                  (context, index, animation) {
-                                    return SizeTransition(
-                                      sizeFactor: animation,
-                                      child: const Divider(
-                                        height: 1,
-                                        thickness: 0.5,
-                                        color: Color(0xFFEAE6DB),
-                                      ),
-                                    );
-                                  },
-                            ),
-
-                            // Shows the empty state when there are no active quests.
-                            if (!_hasDisplayedQuests)
-                              Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 32,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.task_alt,
-                                        size: 44,
-                                        color: colorScheme.primary,
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'No active quests',
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.titleMedium,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Your next adventure starts with a new quest.',
-                                        textAlign: TextAlign.center,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyMedium,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 24),
-
-                      // Displays the completed quest history.
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AppSectionHeader(
-                              title: 'Completed quests',
-                              actionLabel:
-                                  '${completedQuests.length} ${completedQuests.length == 1 ? 'quest' : 'quests'}',
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: _showCompletedQuests
-                                ? 'Collapse completed quests'
-                                : 'Expand completed quests',
-                            onPressed: () {
-                              setState(() {
-                                _showCompletedQuests = !_showCompletedQuests;
-                              });
-                            },
-                            icon: AnimatedRotation(
-                              turns: _showCompletedQuests ? 0.5 : 0,
-                              duration: const Duration(milliseconds: 200),
-                              child: const Icon(Icons.expand_more),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      // Expands or collapses the completed quest list.
-                      AnimatedCrossFade(
-                        firstChild: const SizedBox(width: double.infinity),
-                        secondChild: Column(
-                          children: [
-                            if (completedQuests.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 20,
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    'Completed quests will appear here.',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ),
-                              )
-                            else
-                              ...completedQuests.map(
-                                (quest) => Column(
-                                  children: [
-                                    CompletedQuestTile(
-                                      key: ValueKey(quest.id),
-                                      quest: quest,
-                                    ),
-                                    const Divider(
-                                      height: 1,
-                                      thickness: 0.5,
-                                      color: Color(0xFFEAE6DB),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                        crossFadeState: _showCompletedQuests
-                            ? CrossFadeState.showSecond
-                            : CrossFadeState.showFirst,
-                        duration: const Duration(milliseconds: 250),
-                      ),
-                    ],
+                      return QuestTile(
+                        key: ValueKey(quest.id),
+                        quest: quest,
+                        animation: animation,
+                        onClicked: () => _completeQuest(quest),
+                      );
+                    },
                   ),
-                ),
+
+                  // Shows the empty state when there are no active quests.
+                  if (!_hasDisplayedQuests)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.task_alt,
+                              size: 44,
+                              color: colorScheme.primary,
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No active quests',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Your next adventure starts with a new quest.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-              // Creates a new quest.
-              Align(
-                alignment: Alignment.centerRight,
-                child: AppButton(
-                  label: 'Add a quest',
-                  icon: Icons.add,
-                  variant: AppButtonVariant.secondary,
-                  onPressed: () => context.push('/new-quest'),
+              // Displays the completed quest history.
+              Row(
+                children: [
+                  Expanded(
+                    child: AppSectionHeader(
+                      title: 'Completed quests',
+                      actionLabel:
+                          '${completedQuests.length} ${completedQuests.length == 1 ? 'quest' : 'quests'}',
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _showCompletedQuests
+                        ? 'Collapse completed quests'
+                        : 'Expand completed quests',
+                    onPressed: () {
+                      setState(() {
+                        _showCompletedQuests = !_showCompletedQuests;
+                      });
+                    },
+                    icon: AnimatedRotation(
+                      turns: _showCompletedQuests ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: const Icon(Icons.expand_more),
+                    ),
+                  ),
+                ],
+              ),
+
+              // Expands or collapses the completed quest list.
+              AnimatedCrossFade(
+                firstChild: const SizedBox(width: double.infinity),
+                secondChild: Column(
+                  children: [
+                    if (completedQuests.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Center(
+                          child: Text(
+                            'Completed quests will appear here.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: colorScheme.onSurfaceVariant),
+                          ),
+                        ),
+                      )
+                    else
+                      ...completedQuests.map(
+                        (quest) => CompletedQuestTile(
+                          key: ValueKey(quest.id),
+                          quest: quest,
+                        ),
+                      ),
+                  ],
                 ),
+                crossFadeState: _showCompletedQuests
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                duration: const Duration(milliseconds: 250),
               ),
             ],
           ),

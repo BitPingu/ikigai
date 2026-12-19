@@ -94,8 +94,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       skillProvider.select((notifier) => notifier.skills),
     );
 
-    // Retrieves up to three skills for the dashboard.
-    final displayedSkills = skills.take(3).toList();
+    // Retrieves activities and identifies skills scheduled for today.
+    final activityNotifier = ref.watch(skillActivityProvider);
+
+    final scheduledSkills = skills
+        .map((skill) {
+          final scheduledActivityCount = activityNotifier
+              .getActivitiesForSkill(skill.id)
+              .where(
+                (activity) =>
+                    activity.scheduledDays.contains(currentDate.weekday),
+              )
+              .length;
+
+          return (skill: skill, activityCount: scheduledActivityCount);
+        })
+        .where((entry) => entry.activityCount > 0)
+        .toList();
+
+    // Retrieves up to three skills scheduled for today.
+    final displayedSkills = scheduledSkills.take(3).toList();
 
     // Retrieves up to three active quests for the dashboard.
     final activeQuests = quests
@@ -330,7 +348,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '${skills.length} ${skills.length == 1 ? 'skill' : 'skills'}',
+                            '${scheduledSkills.length} ${scheduledSkills.length == 1 ? 'skill' : 'skills'} to work on today',
                             style: Theme.of(context).textTheme.titleSmall
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
@@ -361,15 +379,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      if (displayedSkills.isEmpty)
+                      if (skills.isEmpty)
                         Text(
                           'No skills yet. Start developing a new skill!',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        )
+                      else if (displayedSkills.isEmpty)
+                        Text(
+                          'Nothing scheduled for today. Take the opportunity to practice any skill you like!',
                           style: Theme.of(context).textTheme.bodyMedium,
                         )
                       else
                         ...displayedSkills.asMap().entries.map((entry) {
                           final index = entry.key;
-                          final skill = entry.value;
+                          final skill = entry.value.skill;
+                          final activityCount = entry.value.activityCount;
 
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,15 +415,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    'Lv. ${skill.level} · ${skill.exp} / ${skill.expToNextLevel} EXP',
+                                    '$activityCount ${activityCount == 1 ? 'activity' : 'activities'}',
                                     style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           color: Theme.of(
                                             context,
-                                          ).colorScheme.onSurfaceVariant,
+                                          ).colorScheme.primary,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                   ),
                                 ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Level ${skill.level}',
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                    ),
                               ),
                               const SizedBox(height: 8),
                               AppProgressBar(

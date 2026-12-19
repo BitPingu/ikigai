@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import 'package:ikigai/models/skill.dart';
 import 'package:ikigai/models/skill_activity.dart';
+import 'package:ikigai/models/skill_activity_completion.dart';
 import 'package:ikigai/providers/skill_provider.dart';
 import 'package:ikigai/providers/skill_activity_provider.dart';
 import 'package:ikigai/widgets/app_card.dart';
@@ -41,6 +42,19 @@ class SkillDetailScreen extends ConsumerWidget {
         (notifier) => notifier.getCompletionsForDate(notifier.currentDate),
       ),
     );
+
+    final currentDate = ref.watch(
+      skillActivityProvider.select((notifier) => notifier.currentDate),
+    );
+
+    final todayActivities = activities
+        .where(
+          (activity) => activity.scheduledDays.contains(currentDate.weekday),
+        )
+        .toList();
+
+    // Includes every activity associated with this skill.
+    final allActivities = activities;
 
     // Retrieves completion history for this skill, newest first.
     final activityHistory = ref.watch(
@@ -187,12 +201,12 @@ class SkillDetailScreen extends ConsumerWidget {
 
                 const SizedBox(height: 24),
 
-                // Activities belonging to this skill.
+                // Today's scheduled activities.
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Activities',
+                      "Today's activities",
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -207,13 +221,13 @@ class SkillDetailScreen extends ConsumerWidget {
 
                 const SizedBox(height: 12),
 
-                if (activities.isEmpty)
+                if (todayActivities.isEmpty)
                   AppCard(
                     child: Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 20),
                         child: Text(
-                          'No activities yet. Add one to start progressing.',
+                          'No activities scheduled for today.',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(
@@ -226,161 +240,54 @@ class SkillDetailScreen extends ConsumerWidget {
                     ),
                   )
                 else
-                  ...activities.map((activity) {
-                    // Checks whether this activity has been completed today.
-                    final isCompleted = completedActivities.any(
-                      (completion) => completion.activityId == activity.id,
-                    );
+                  ...todayActivities.map(
+                    (activity) => _buildActivityCard(
+                      context,
+                      ref,
+                      activity,
+                      completedActivities,
+                    ),
+                  ),
 
-                    final isScheduled = ref
-                        .read(skillActivityProvider)
-                        .isActivityScheduledToday(activity.id);
+                const SizedBox(height: 24),
 
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: AppCard(
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    activity.title,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                  if (activity.description.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      activity.description,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  ],
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    '+${activity.expReward} EXP',
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    activity.scheduledDays.isEmpty
-                                        ? 'Every day'
-                                        : [
-                                                'Mon',
-                                                'Tue',
-                                                'Wed',
-                                                'Thu',
-                                                'Fri',
-                                                'Sat',
-                                                'Sun',
-                                              ]
-                                              .asMap()
-                                              .entries
-                                              .where(
-                                                (entry) => activity
-                                                    .scheduledDays
-                                                    .contains(entry.key + 1),
-                                              )
-                                              .map((entry) => entry.value)
-                                              .join(', '),
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ],
+                // Displays all activities belonging to this skill.
+                Text(
+                  'All activities',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                if (allActivities.isEmpty)
+                  AppCard(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        child: Text(
+                          'No activities yet. Add an activity to start progressing.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
-                            ),
-                            const SizedBox(width: 8),
-
-                            // Activity completion status.
-                            if (isCompleted)
-                              const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.check_circle,
-                                    color: Colors.green,
-                                    size: 18,
-                                  ),
-                                  SizedBox(width: 4),
-                                  Text('Completed'),
-                                ],
-                              )
-                            else
-                              FilledButton(
-                                onPressed: isScheduled
-                                    ? () {
-                                        // Records completion and awards EXP.
-                                        ref
-                                            .read(skillActivityProvider)
-                                            .completeActivity(activity.id);
-                                      }
-                                    : null,
-                                child: Text(
-                                  isScheduled ? 'Complete' : 'Not scheduled',
-                                ),
-                              ),
-
-                            // Activity management options.
-                            PopupMenuButton<String>(
-                              tooltip: 'Activity options',
-                              onSelected: (value) {
-                                if (value == 'edit') {
-                                  _showActivityDialog(
-                                    context,
-                                    ref,
-                                    activity: activity,
-                                  );
-                                } else if (value == 'delete') {
-                                  _confirmDeleteActivity(
-                                    context,
-                                    ref,
-                                    activity,
-                                  );
-                                }
-                              },
-                              itemBuilder: (context) => const [
-                                PopupMenuItem(
-                                  value: 'edit',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.edit_outlined),
-                                      SizedBox(width: 8),
-                                      Text('Edit'),
-                                    ],
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Row(
-                                    children: [
-                                      Icon(Icons.delete_outline),
-                                      SizedBox(width: 8),
-                                      Text('Delete'),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
                         ),
                       ),
-                    );
-                  }),
+                    ),
+                  )
+                else
+                  ...allActivities.map(
+                    (activity) => _buildActivityCard(
+                      context,
+                      ref,
+                      activity,
+                      completedActivities,
+                    ),
+                  ),
 
                 const SizedBox(height: 12),
 
@@ -514,6 +421,123 @@ class SkillDetailScreen extends ConsumerWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  // Builds a card displaying an activity and its completion status.
+  Widget _buildActivityCard(
+    BuildContext context,
+    WidgetRef ref,
+    SkillActivity activity,
+    List<SkillActivityCompletion> completedActivities,
+  ) {
+    final isCompleted = completedActivities.any(
+      (completion) => completion.activityId == activity.id,
+    );
+
+    final scheduleLabel = activity.scheduledDays.isEmpty
+        ? 'Any day'
+        : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+              .asMap()
+              .entries
+              .where((entry) => activity.scheduledDays.contains(entry.key + 1))
+              .map((entry) => entry.value)
+              .join(', ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    activity.title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (activity.description.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      activity.description,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Text(
+                    '+${activity.expReward} EXP',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    scheduleLabel,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            if (isCompleted)
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.check_circle, color: Colors.green, size: 18),
+                  SizedBox(width: 4),
+                  Text('Completed'),
+                ],
+              )
+            else
+              FilledButton(
+                onPressed: () {
+                  ref.read(skillActivityProvider).completeActivity(activity.id);
+                },
+                child: const Text('Complete'),
+              ),
+
+            PopupMenuButton<String>(
+              tooltip: 'Activity options',
+              onSelected: (value) {
+                if (value == 'edit') {
+                  _showActivityDialog(context, ref, activity: activity);
+                } else if (value == 'delete') {
+                  _confirmDeleteActivity(context, ref, activity);
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined),
+                      SizedBox(width: 8),
+                      Text('Edit'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline),
+                      SizedBox(width: 8),
+                      Text('Delete'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

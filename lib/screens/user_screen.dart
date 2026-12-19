@@ -1,16 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ikigai/models/skill.dart';
 import 'package:ikigai/providers/player_provider.dart';
+import 'package:ikigai/providers/quest_provider.dart';
 import 'package:ikigai/providers/skill_activity_provider.dart';
+import 'package:ikigai/providers/skill_provider.dart';
 import 'package:ikigai/widgets/app_card.dart';
 import 'package:ikigai/widgets/app_progress_bar.dart';
 
-class UserScreen extends ConsumerWidget {
+class UserScreen extends ConsumerStatefulWidget {
   const UserScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<UserScreen> createState() => _UserScreenState();
+}
+
+class _UserScreenState extends ConsumerState<UserScreen> {
+  // Controls whether the complete skill list is displayed.
+  bool _showAllSkills = false;
+
+  @override
+  Widget build(BuildContext context) {
     // Read the player's current progression.
     final player = ref.watch(
       playerProvider.select((notifier) => notifier.player),
@@ -29,8 +40,20 @@ class UserScreen extends ConsumerWidget {
       skillActivityProvider.select((notifier) => notifier.getPlayerStreak()),
     );
 
+    // Read the player's skills and completed quest count.
+    final skills = ref.watch(
+      skillProvider.select((notifier) => notifier.skills),
+    );
+
+    final completedQuestCount = ref.watch(
+      questProvider.select((notifier) => notifier.completedQuestCount),
+    );
+
     // Calculate the remaining EXP required for the next level.
     final remainingExp = expToNextLevel - player.exp;
+
+    // Display only the first three skills unless expanded.
+    final displayedSkills = _showAllSkills ? skills : skills.take(3).toList();
 
     return Scaffold(
       body: SafeArea(
@@ -142,26 +165,54 @@ class UserScreen extends ConsumerWidget {
 
                 const SizedBox(height: 12),
 
-                // Current and longest player streaks.
+                // Player activity and progression statistics.
                 AppCard(
-                  child: Row(
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: _buildStreakStat(
-                          context,
-                          title: 'Current streak',
-                          value: playerStreak.currentStreak,
-                          icon: Icons.local_fire_department,
-                        ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildStat(
+                              context,
+                              title: 'Current streak',
+                              value: '${playerStreak.currentStreak} days',
+                              icon: Icons.local_fire_department,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _buildStat(
+                              context,
+                              title: 'Longest streak',
+                              value: '${playerStreak.longestStreak} days',
+                              icon: Icons.emoji_events_outlined,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _buildStreakStat(
-                          context,
-                          title: 'Longest streak',
-                          value: playerStreak.longestStreak,
-                          icon: Icons.emoji_events_outlined,
-                        ),
+
+                      const SizedBox(height: 20),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildStat(
+                              context,
+                              title: 'Total EXP earned',
+                              value: '${player.totalExpEarned}',
+                              icon: Icons.bolt_outlined,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _buildStat(
+                              context,
+                              title: 'Quests completed',
+                              value: '$completedQuestCount',
+                              icon: Icons.flag_outlined,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -169,9 +220,9 @@ class UserScreen extends ConsumerWidget {
 
                 const SizedBox(height: 24),
 
-                // Character attributes section heading.
+                // Skills section heading.
                 Text(
-                  'Attributes',
+                  'Skills',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -179,56 +230,65 @@ class UserScreen extends ConsumerWidget {
 
                 const SizedBox(height: 12),
 
-                // Character attribute list.
+                // Player skill progression.
                 AppCard(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 8,
                   ),
-                  child: Column(
-                    children: [
-                      _buildAttributeRow(
-                        context,
-                        title: 'Strength',
-                        value: 10,
-                        icon: Icons.fitness_center,
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 0.5,
-                        color: Color(0xFFEAE6DB),
-                      ),
-                      _buildAttributeRow(
-                        context,
-                        title: 'Vitality',
-                        value: 10,
-                        icon: Icons.favorite_outline,
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 0.5,
-                        color: Color(0xFFEAE6DB),
-                      ),
-                      _buildAttributeRow(
-                        context,
-                        title: 'Intelligence',
-                        value: 10,
-                        icon: Icons.psychology_outlined,
-                      ),
-                      const Divider(
-                        height: 1,
-                        thickness: 0.5,
-                        color: Color(0xFFEAE6DB),
-                      ),
-                      _buildAttributeRow(
-                        context,
-                        title: 'Creativity',
-                        value: 10,
-                        icon: Icons.palette_outlined,
-                      ),
-                    ],
-                  ),
+                  child: skills.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          child: Center(
+                            child: Text(
+                              'No skills added yet.',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            for (
+                              int i = 0;
+                              i < displayedSkills.length;
+                              i++
+                            ) ...[
+                              _buildSkillRow(context, displayedSkills[i]),
+                              if (i < displayedSkills.length - 1)
+                                const Divider(
+                                  height: 1,
+                                  thickness: 0.5,
+                                  color: Color(0xFFEAE6DB),
+                                ),
+                            ],
+                          ],
+                        ),
                 ),
+
+                // Show all skills or collapse the list.
+                if (skills.length > 3) ...[
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        setState(() {
+                          _showAllSkills = !_showAllSkills;
+                        });
+                      },
+                      icon: Icon(
+                        _showAllSkills ? Icons.expand_less : Icons.expand_more,
+                      ),
+                      label: Text(
+                        _showAllSkills ? 'Show less' : 'Show all skills',
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -237,11 +297,11 @@ class UserScreen extends ConsumerWidget {
     );
   }
 
-  // Builds a statistic displaying a streak value.
-  Widget _buildStreakStat(
+  // Builds a statistic displaying a value and icon.
+  Widget _buildStat(
     BuildContext context, {
     required String title,
-    required int value,
+    required String value,
     required IconData icon,
   }) {
     return Column(
@@ -250,7 +310,7 @@ class UserScreen extends ConsumerWidget {
         Icon(icon, size: 26, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 8),
         Text(
-          '$value ${value == 1 ? 'day' : 'days'}',
+          value,
           style: Theme.of(
             context,
           ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -266,30 +326,89 @@ class UserScreen extends ConsumerWidget {
     );
   }
 
-  // Builds a row displaying an individual character attribute.
-  Widget _buildAttributeRow(
-    BuildContext context, {
-    required String title,
-    required int value,
-    required IconData icon,
-  }) {
+  // Builds a row displaying an individual skill and its progression.
+  Widget _buildSkillRow(BuildContext context, Skill skill) {
+    final expToNextLevel = skill.expToNextLevel;
+    final progress = skill.levelProgress.clamp(0.0, 1.0);
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 22, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(title, style: Theme.of(context).textTheme.bodyMedium),
+          Row(
+            children: [
+              Icon(
+                _getCategoryIcon(skill.category),
+                size: 22,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      skill.name,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      skill.category.displayName,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                'Lv. ${skill.level}',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
-          Text(
-            value.toString(),
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+
+          const SizedBox(height: 10),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${skill.exp} / $expToNextLevel EXP',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Text(
+                '${(progress * 100).round()}%',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ),
+
+          const SizedBox(height: 6),
+
+          AppProgressBar(value: progress),
         ],
       ),
     );
+  }
+
+  // Returns an icon representing a skill category.
+  IconData _getCategoryIcon(SkillCategory category) {
+    switch (category) {
+      case SkillCategory.physical:
+        return Icons.fitness_center;
+      case SkillCategory.intellectual:
+        return Icons.psychology_outlined;
+      case SkillCategory.creative:
+        return Icons.palette_outlined;
+      case SkillCategory.social:
+        return Icons.people_outline;
+      case SkillCategory.personal:
+        return Icons.self_improvement;
+    }
   }
 }
