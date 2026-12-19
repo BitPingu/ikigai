@@ -1,13 +1,37 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:ikigai/providers/player_provider.dart';
+import 'package:ikigai/providers/skill_activity_provider.dart';
 import 'package:ikigai/widgets/app_card.dart';
 import 'package:ikigai/widgets/app_progress_bar.dart';
 
-class UserScreen extends StatelessWidget {
+class UserScreen extends ConsumerWidget {
   const UserScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Read the player's current progression.
+    final player = ref.watch(
+      playerProvider.select((notifier) => notifier.player),
+    );
+
+    final expToNextLevel = ref.watch(
+      playerProvider.select((notifier) => notifier.expToNextLevel),
+    );
+
+    final levelProgress = ref.watch(
+      playerProvider.select((notifier) => notifier.levelProgress),
+    );
+
+    // Read the player's current and longest streaks.
+    final playerStreak = ref.watch(
+      skillActivityProvider.select((notifier) => notifier.getPlayerStreak()),
+    );
+
+    // Calculate the remaining EXP required for the next level.
+    final remainingExp = expToNextLevel - player.exp;
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -67,7 +91,7 @@ class UserScreen extends StatelessWidget {
                                 const SizedBox(height: 4),
 
                                 Text(
-                                  'Level 2 Adventurer',
+                                  'Level ${player.level} Adventurer',
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
                                         color: Theme.of(
@@ -88,12 +112,12 @@ class UserScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '75 / 100 EXP',
+                            '${player.exp} / $expToNextLevel EXP',
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                           Text(
-                            '25 EXP to next level',
+                            '$remainingExp EXP to next level',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -101,7 +125,44 @@ class UserScreen extends StatelessWidget {
 
                       const SizedBox(height: 8),
 
-                      AppProgressBar(value: 0.75),
+                      AppProgressBar(value: levelProgress),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+
+                // Activity statistics section heading.
+                Text(
+                  'Activity statistics',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Current and longest player streaks.
+                AppCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildStreakStat(
+                          context,
+                          title: 'Current streak',
+                          value: playerStreak.currentStreak,
+                          icon: Icons.local_fire_department,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildStreakStat(
+                          context,
+                          title: 'Longest streak',
+                          value: playerStreak.longestStreak,
+                          icon: Icons.emoji_events_outlined,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -173,6 +234,35 @@ class UserScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  // Builds a statistic displaying a streak value.
+  Widget _buildStreakStat(
+    BuildContext context, {
+    required String title,
+    required int value,
+    required IconData icon,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 26, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(height: 8),
+        Text(
+          '$value ${value == 1 ? 'day' : 'days'}',
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          title,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 

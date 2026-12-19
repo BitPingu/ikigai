@@ -23,9 +23,12 @@ class Navbar extends StatelessWidget {
               context.go('/');
               break;
             case 1:
-              context.go('/quests');
+              context.go('/skills');
               break;
             case 2:
+              context.go('/quests');
+              break;
+            case 3:
               context.go('/character');
               break;
           }
@@ -42,6 +45,11 @@ class Navbar extends StatelessWidget {
             selectedIcon: Icon(Icons.home),
             icon: Icon(Icons.home_outlined),
             label: 'Home',
+          ),
+          NavigationDestination(
+            selectedIcon: Icon(Icons.auto_awesome),
+            icon: Icon(Icons.auto_awesome_outlined),
+            label: 'Skills',
           ),
           NavigationDestination(
             selectedIcon: Icon(Icons.assignment),
@@ -62,11 +70,13 @@ class Navbar extends StatelessWidget {
   int _getSelectedIndex(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
 
+    if (location == '/skills') return 1;
+
     if (location == '/quests' || location.startsWith('/new-quest')) {
-      return 1;
+      return 2;
     }
 
-    if (location == '/character') return 2;
+    if (location == '/character') return 3;
 
     return 0;
   }

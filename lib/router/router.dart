@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:ikigai/router/custom_transition_page.dart';
 import 'package:ikigai/screens/home_screen.dart';
+import 'package:ikigai/screens/skills_screen.dart';
+import 'package:ikigai/screens/skill_detail_screen.dart';
 import 'package:ikigai/screens/quest_screen.dart';
 import 'package:ikigai/screens/quests_screen.dart';
 import 'package:ikigai/screens/user_screen.dart';
@@ -23,6 +25,30 @@ final routerProvider = Provider<GoRouter>((ref) {
                   context: context,
                   state: state,
                   child: const HomeScreen(),
+                ),
+          ),
+
+          // Skill management screen.
+          GoRoute(
+            path: '/skills',
+            pageBuilder: (context, state) =>
+                buildPageWithDefaultTransition<void>(
+                  context: context,
+                  state: state,
+                  child: const SkillsScreen(),
+                ),
+          ),
+
+          // Displays details for an individual skill.
+          GoRoute(
+            path: '/skills/:skillId',
+            pageBuilder: (context, state) =>
+                buildPageWithDefaultTransition<void>(
+                  context: context,
+                  state: state,
+                  child: SkillDetailScreen(
+                    skillId: state.pathParameters['skillId']!,
+                  ),
                 ),
           ),
 

@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:ikigai/providers/quest_provider.dart';
+import 'package:ikigai/providers/player_provider.dart';
+import 'package:ikigai/providers/skill_activity_provider.dart';
 import 'package:ikigai/widgets/app_card.dart';
 import 'package:ikigai/widgets/app_progress_bar.dart';
 
@@ -22,7 +24,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
 
-    // Determine the current date and time of day.
+    // Determines the greeting based on the current time.
     final now = DateTime.now();
     date = DateFormat.MMMMEEEEd().format(now);
 
@@ -41,7 +43,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Read shared daily quest progress.
+    // Provides access to the player's progression.
+    final player = ref.watch(
+      playerProvider.select((notifier) => notifier.player),
+    );
+
+    // Calculates the EXP required to reach the next level.
+    final expToNextLevel = ref.watch(
+      playerProvider.select((notifier) => notifier.expToNextLevel),
+    );
+
+    // Calculates the player's progress toward the next level.
+    final levelProgress = ref.watch(
+      playerProvider.select((notifier) => notifier.levelProgress),
+    );
+
+    // Retrieves the player's current activity streak.
+    final playerStreak = ref.watch(
+      skillActivityProvider.select((notifier) => notifier.getPlayerStreak()),
+    );
+
+    // Provides access to daily quest progress.
     final completedQuestCount = ref.watch(
       questProvider.select((notifier) => notifier.completedQuestCount),
     );
@@ -50,18 +72,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       questProvider.select((notifier) => notifier.totalQuestCount),
     );
 
-    // Read the current quests from the provider.
+    // Retrieves the player's current quests.
     final quests = ref.watch(
       questProvider.select((notifier) => notifier.quests),
     );
 
-    // Get up to three active quests for the dashboard preview.
+    // Retrieves up to three active quests for the dashboard.
     final activeQuests = quests
         .where((quest) => !quest.isDone)
         .take(3)
         .toList();
 
-    // Calculate daily quest completion progress.
+    // Calculates progress toward completing daily quests.
     final progress = totalQuestCount == 0
         ? 1.0
         : (completedQuestCount / totalQuestCount).clamp(0.0, 1.0);
@@ -74,7 +96,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Greeting.
+                // Displays the greeting.
                 Text(
                   'Good $greeting, Gavin!',
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -84,7 +106,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 4),
 
-                // Current date.
+                // Displays the current date.
                 Text(
                   date,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -94,13 +116,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 20),
 
-                // Character progression card.
+                // Displays the player's progression.
                 AppCard(
                   padding: const EdgeInsets.all(16),
                   onTap: () => context.push('/character'),
                   child: Row(
                     children: [
-                      // Character portrait placeholder.
                       Container(
                         width: 76,
                         height: 76,
@@ -121,17 +142,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                       const SizedBox(width: 16),
 
-                      // Character level and experience.
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Level and profile navigation.
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'LEVEL 1',
+                                  'LEVEL ${player.level}',
                                   style: Theme.of(context).textTheme.labelSmall
                                       ?.copyWith(
                                         fontWeight: FontWeight.bold,
@@ -178,14 +197,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                             const SizedBox(height: 6),
 
+                            // Displays the player's current EXP.
                             Text(
-                              '0 / 100 EXP',
+                              '${player.exp} / $expToNextLevel EXP',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
 
                             const SizedBox(height: 8),
 
-                            AppProgressBar(value: 0),
+                            // Displays progress toward the next level.
+                            AppProgressBar(value: levelProgress),
+
+                            const SizedBox(height: 8),
+
+                            // Displays the player's current activity streak.
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.local_fire_department,
+                                  size: 18,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${playerStreak.currentStreak} day streak',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -195,7 +235,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 20),
 
-                // Daily quests section heading.
+                // Displays the daily quests section.
                 Text(
                   "Today's quests",
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -205,14 +245,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 12),
 
-                // Daily quest progress and active quest card.
                 AppCard(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   onTap: () => context.push('/quests'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Completion count and navigation.
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -249,7 +287,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                       const SizedBox(height: 12),
 
-                      // Animated daily quest progress indicator.
+                      // Displays progress toward completing daily quests.
                       TweenAnimationBuilder<double>(
                         tween: Tween<double>(end: progress),
                         duration: const Duration(milliseconds: 250),
@@ -260,7 +298,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                       const SizedBox(height: 12),
 
-                      // Display active quests or an empty state.
+                      // Displays active quests or an empty state.
                       if (activeQuests.isEmpty)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -276,7 +314,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                           return Column(
                             children: [
-                              // Quest details.
                               Padding(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 8,
@@ -315,7 +352,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                               ),
 
-                              // Separate quests with a subtle divider.
                               if (index < activeQuests.length - 1)
                                 const Divider(
                                   height: 1,
@@ -331,7 +367,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 20),
 
-                // Adventure section heading.
+                // Displays the adventures section.
                 Text(
                   'Your adventures',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -341,7 +377,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 12),
 
-                // Dungeon and expedition previews.
                 Row(
                   children: [
                     Expanded(

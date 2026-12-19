@@ -1,8 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ikigai/models/quest.dart';
+import 'package:ikigai/providers/player_provider.dart';
 
 class QuestNotifier extends ChangeNotifier {
+  // Provides access to other application providers.
+  final Ref ref;
+
+  QuestNotifier(this.ref);
+
   // Stores the active quests.
   final List<Quest> _quests = [
     const Quest(
@@ -121,11 +127,14 @@ class QuestNotifier extends ChangeNotifier {
     // Increases the completed quest count.
     _completedQuestCount++;
 
+    // Awards the quest's EXP to the player.
+    ref.read(playerProvider).addExp(quest.exp);
+
     notifyListeners();
   }
 }
 
 // Provides shared access to quest state throughout the app.
 final questProvider = ChangeNotifierProvider<QuestNotifier>(
-  (ref) => QuestNotifier(),
+  (ref) => QuestNotifier(ref),
 );
