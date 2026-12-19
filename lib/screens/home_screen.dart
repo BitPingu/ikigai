@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import 'package:flutter/foundation.dart';
+import 'package:ikigai/providers/date_provider.dart';
 import 'package:ikigai/providers/quest_provider.dart';
 import 'package:ikigai/providers/player_provider.dart';
 import 'package:ikigai/providers/skill_activity_provider.dart';
@@ -18,7 +20,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final String greeting;
-  late final String date;
 
   @override
   void initState() {
@@ -26,7 +27,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     // Determines the greeting based on the current time.
     final now = DateTime.now();
-    date = DateFormat.MMMMEEEEd().format(now);
 
     final hour = now.hour;
 
@@ -43,6 +43,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Retrieves the current simulated date.
+    final currentDate = ref.watch(
+      dateProvider.select((notifier) => notifier.currentDate),
+    );
+
+    // Checks whether the simulated date differs from the actual date.
+    final actualDate = DateTime.now();
+    final isSimulatedDate =
+        currentDate.year != actualDate.year ||
+        currentDate.month != actualDate.month ||
+        currentDate.day != actualDate.day;
+
     // Provides access to the player's progression.
     final player = ref.watch(
       playerProvider.select((notifier) => notifier.player),
@@ -106,15 +118,88 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 const SizedBox(height: 4),
 
-                // Displays the current date.
+                // Displays the current simulated date.
                 Text(
-                  date,
+                  DateFormat.MMMMEEEEd().format(currentDate),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
 
                 const SizedBox(height: 20),
+
+                // Displays date simulation controls during development.
+                if (kDebugMode) ...[
+                  AppCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.science_outlined,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Date Testing',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const Spacer(),
+                            if (isSimulatedDate)
+                              Text(
+                                'TEST MODE',
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        Text(
+                          'Simulated date: ${DateFormat.yMMMMd().format(currentDate)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: () {
+                                  ref.read(dateProvider).nextDay();
+                                },
+                                icon: const Icon(Icons.fast_forward),
+                                label: const Text('Next Day'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  ref.read(dateProvider).resetDate();
+                                },
+                                icon: const Icon(Icons.restart_alt),
+                                label: const Text('Reset Date'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+                ],
 
                 // Displays the player's progression.
                 AppCard(

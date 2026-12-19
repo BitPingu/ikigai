@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ikigai/models/skill_activity.dart';
 import 'package:ikigai/models/skill_activity_completion.dart';
+import 'package:ikigai/providers/date_provider.dart';
 import 'package:ikigai/providers/skill_provider.dart';
 import 'package:ikigai/utils/streak_calculator.dart';
 
@@ -9,7 +10,21 @@ class SkillActivityNotifier extends ChangeNotifier {
   // Provides access to other application providers.
   final Ref ref;
 
-  SkillActivityNotifier(this.ref);
+  // Stores the current simulated date locally.
+  DateTime _currentDate;
+
+  // Provides read-only access to the current simulated date.
+  DateTime get currentDate => _currentDate;
+
+  // Initializes and listens for changes to the simulated date.
+  SkillActivityNotifier(this.ref)
+    : _currentDate = ref.read(dateProvider).currentDate {
+    // Updates the local date and refreshes the UI when the date changes.
+    ref.listen(dateProvider, (previous, next) {
+      _currentDate = next.currentDate;
+      notifyListeners();
+    });
+  }
 
   // Stores the user's reusable skill activities.
   final List<SkillActivity> _activities = [];
@@ -88,7 +103,7 @@ class SkillActivityNotifier extends ChangeNotifier {
 
     if (skill == null) return;
 
-    final now = DateTime.now();
+    final now = currentDate;
 
     // Prevents an activity from being completed more than once per day.
     final alreadyCompleted = _completions.any((completion) {
@@ -147,7 +162,7 @@ class SkillActivityNotifier extends ChangeNotifier {
       skillId,
     ).map((completion) => completion.completedAt);
 
-    return StreakCalculator.calculate(dates);
+    return StreakCalculator.calculate(dates, today: currentDate);
   }
 
   // Calculates the current and longest streak for a specific activity.
@@ -156,14 +171,14 @@ class SkillActivityNotifier extends ChangeNotifier {
         .where((completion) => completion.activityId == activityId)
         .map((completion) => completion.completedAt);
 
-    return StreakCalculator.calculate(dates);
+    return StreakCalculator.calculate(dates, today: currentDate);
   }
 
   // Calculates the current and longest streak across all skills.
   StreakResult getPlayerStreak() {
     final dates = _completions.map((completion) => completion.completedAt);
 
-    return StreakCalculator.calculate(dates);
+    return StreakCalculator.calculate(dates, today: currentDate);
   }
 }
 
