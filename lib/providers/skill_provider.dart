@@ -10,13 +10,44 @@ class SkillNotifier extends ChangeNotifier {
   SkillNotifier(this.ref);
 
   // Stores the user's skills.
-  final List<Skill> _skills = [];
+  final List<Skill> _skills = [
+    const Skill(
+      id: '0',
+      name: 'Fitness',
+      description: 'Build strength, endurance, and physical health.',
+      category: SkillCategory.physical,
+    ),
+    const Skill(
+      id: '1',
+      name: 'Programming',
+      description: 'Improve software development and problem-solving skills.',
+      category: SkillCategory.intellectual,
+    ),
+    const Skill(
+      id: '2',
+      name: 'Guitar',
+      description: 'Develop musical ability through regular practice.',
+      category: SkillCategory.creative,
+    ),
+    const Skill(
+      id: '3',
+      name: 'Communication',
+      description: 'Improve communication and interpersonal skills.',
+      category: SkillCategory.social,
+    ),
+    const Skill(
+      id: '4',
+      name: 'Mindfulness',
+      description: 'Develop self-awareness and mental well-being.',
+      category: SkillCategory.personal,
+    ),
+  ];
 
   // Provides read-only access to the current skills.
   List<Skill> get skills => List<Skill>.unmodifiable(_skills);
 
   // Generates unique IDs for newly created skills.
-  int _nextSkillId = 0;
+  int _nextSkillId = 5;
 
   String generateSkillId() {
     return (_nextSkillId++).toString();
@@ -48,7 +79,7 @@ class SkillNotifier extends ChangeNotifier {
   }
 
   // Awards EXP to a skill and handles level-ups.
-  void addSkillExp(String skillId, int amount) {
+  void addSkillExp(String skillId, int amount, {bool awardPlayerExp = true}) {
     if (amount <= 0) return;
 
     final index = _skills.indexWhere((skill) => skill.id == skillId);
@@ -76,8 +107,10 @@ class SkillNotifier extends ChangeNotifier {
       level: currentLevel,
     );
 
-    // Awards overall EXP to the player.
-    ref.read(playerProvider).addExp(amount);
+    // Awards overall EXP to the player when requested.
+    if (awardPlayerExp) {
+      ref.read(playerProvider).addExp(amount);
+    }
 
     notifyListeners();
   }

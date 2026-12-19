@@ -427,7 +427,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 12),
 
                 AppCard(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                   onTap: () => context.push('/quests'),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -503,7 +503,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             children: [
                               Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
+                                  vertical: 8,
                                 ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,

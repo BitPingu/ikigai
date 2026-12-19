@@ -36,12 +36,16 @@ class QuestTile extends ConsumerWidget {
     // Animates the row's height when it is inserted or removed from the list.
     return SizeTransition(
       sizeFactor: animation,
-      child: buildItem(context, currentQuest),
+      child: buildItem(context, ref, currentQuest),
     );
   }
 
-  Widget buildItem(BuildContext context, Quest currentQuest) {
+  Widget buildItem(BuildContext context, WidgetRef ref, Quest currentQuest) {
     final colorScheme = Theme.of(context).colorScheme;
+
+    final skills = ref.watch(
+      skillProvider.select((notifier) => notifier.skills),
+    );
 
     // Provides a Material surface for the row's ink effects.
     return Material(
@@ -110,6 +114,30 @@ class QuestTile extends ConsumerWidget {
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: colorScheme.onSurfaceVariant),
                         ),
+
+                      // Displays the skills associated with this quest.
+                      if (currentQuest.skillIds.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: currentQuest.skillIds.map((skillId) {
+                            final skill = skills.where(
+                              (item) => item.id == skillId,
+                            );
+
+                            if (skill.isEmpty) return const SizedBox.shrink();
+
+                            return Chip(
+                              label: Text(skill.first.name),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              padding: EdgeInsets.zero,
+                            );
+                          }).toList(),
+                        ),
+                      ],
                     ],
                   ),
                 ),

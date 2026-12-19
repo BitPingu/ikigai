@@ -27,7 +27,48 @@ class SkillActivityNotifier extends ChangeNotifier {
   }
 
   // Stores the user's reusable skill activities.
-  final List<SkillActivity> _activities = [];
+  final List<SkillActivity> _activities = [
+    const SkillActivity(
+      id: '0',
+      skillId: '0',
+      title: 'Complete a workout',
+      description: 'Exercise to build strength and endurance.',
+      expReward: 20,
+      scheduledDays: [1, 3, 5],
+    ),
+    const SkillActivity(
+      id: '1',
+      skillId: '1',
+      title: 'Solve a coding problem',
+      description: 'Practice problem-solving with a coding challenge.',
+      expReward: 15,
+      scheduledDays: [1, 2, 3, 4, 5],
+    ),
+    const SkillActivity(
+      id: '2',
+      skillId: '2',
+      title: 'Practice guitar',
+      description: 'Spend 20 minutes practicing guitar.',
+      expReward: 15,
+      scheduledDays: [1, 2, 3, 4, 5, 6, 7],
+    ),
+    const SkillActivity(
+      id: '3',
+      skillId: '3',
+      title: 'Have a meaningful conversation',
+      description: 'Connect with someone through a thoughtful conversation.',
+      expReward: 10,
+      scheduledDays: [],
+    ),
+    const SkillActivity(
+      id: '4',
+      skillId: '4',
+      title: 'Meditate for 10 minutes',
+      description: 'Take time to practice mindfulness and reflection.',
+      expReward: 10,
+      scheduledDays: [1, 2, 3, 4, 5, 6, 7],
+    ),
+  ];
 
   // Stores individual activity completion records.
   final List<SkillActivityCompletion> _completions = [];
@@ -41,7 +82,7 @@ class SkillActivityNotifier extends ChangeNotifier {
       List<SkillActivityCompletion>.unmodifiable(_completions);
 
   // Generates unique IDs for new activities and completion records.
-  int _nextActivityId = 0;
+  int _nextActivityId = 5;
   int _nextCompletionId = 0;
 
   String generateActivityId() {

@@ -14,27 +14,54 @@ class QuestNotifier extends ChangeNotifier {
   final List<Quest> _quests = [
     const Quest(
       id: '0',
-      title: 'Drink water',
-      description: 'Stay hydrated throughout the day.',
-      difficulty: QuestDifficulty.easy,
-      playerExpReward: 50,
-      skillExpReward: 0,
+      title: 'Complete a workout',
+      description: 'Finish a workout to improve your physical fitness.',
+      difficulty: QuestDifficulty.medium,
+      playerExpReward: 100,
+      skillExpReward: 50,
+      skillIds: ['0'],
+      skillExpAllocations: {'0': 50},
     ),
     const Quest(
       id: '1',
-      title: 'Get out of bed',
-      description: 'Start the day by getting out of bed.',
-      difficulty: QuestDifficulty.easy,
-      playerExpReward: 50,
-      skillExpReward: 0,
+      title: 'Solve 5 coding problems',
+      description:
+          'Practice problem-solving by completing five coding challenges.',
+      difficulty: QuestDifficulty.hard,
+      playerExpReward: 200,
+      skillExpReward: 100,
+      skillIds: ['1'],
+      skillExpAllocations: {'1': 100},
     ),
     const Quest(
       id: '2',
-      title: 'Wash my face',
-      description: 'Maintain a consistent morning routine.',
+      title: 'Practice guitar',
+      description: 'Spend at least 30 minutes practicing guitar.',
       difficulty: QuestDifficulty.easy,
       playerExpReward: 50,
-      skillExpReward: 0,
+      skillExpReward: 25,
+      skillIds: ['2'],
+      skillExpAllocations: {'2': 25},
+    ),
+    const Quest(
+      id: '3',
+      title: 'Have a meaningful conversation',
+      description: 'Connect with someone through a thoughtful conversation.',
+      difficulty: QuestDifficulty.medium,
+      playerExpReward: 100,
+      skillExpReward: 50,
+      skillIds: ['3'],
+      skillExpAllocations: {'3': 50},
+    ),
+    const Quest(
+      id: '4',
+      title: 'Meditate for 10 minutes',
+      description: 'Take some time to practice mindfulness and reflection.',
+      difficulty: QuestDifficulty.easy,
+      playerExpReward: 50,
+      skillExpReward: 25,
+      skillIds: ['4'],
+      skillExpAllocations: {'4': 25},
     ),
   ];
 
@@ -48,7 +75,7 @@ class QuestNotifier extends ChangeNotifier {
   int get totalQuestCount => _quests.length;
 
   // Generates unique IDs for newly created quests.
-  int _nextQuestId = 3;
+  int _nextQuestId = 5;
 
   String generateQuestId() {
     return (_nextQuestId++).toString();
@@ -179,7 +206,11 @@ class QuestNotifier extends ChangeNotifier {
 
     for (final allocation in quest.skillExpAllocations.entries) {
       if (allocation.value > 0) {
-        skills.addSkillExp(allocation.key, allocation.value);
+        skills.addSkillExp(
+          allocation.key,
+          allocation.value,
+          awardPlayerExp: false,
+        );
       }
     }
 

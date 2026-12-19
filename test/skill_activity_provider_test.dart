@@ -11,12 +11,27 @@ void main() {
   group('SkillActivityNotifier', () {
     late ProviderContainer container;
 
+    const skillId = 'test-skill';
+    const activityId = 'test-activity';
+
     setUp(() {
       container = ProviderContainer();
-    });
 
-    tearDown(() {
-      container.dispose();
+      // Removes sample activities so tests start with clean data.
+      final activities = container.read(skillActivityProvider);
+
+      for (final activity in activities.activities) {
+        activities.deleteActivity(activity.id);
+      }
+
+      // Removes sample skills so tests can create their own.
+      final skills = container.read(skillProvider);
+
+      for (final skill in skills.skills) {
+        skills.deleteSkill(skill.id);
+      }
+
+      addTearDown(container.dispose);
     });
 
     test('allows activities without a schedule to be completed any day', () {
@@ -25,7 +40,7 @@ void main() {
 
       skillNotifier.addSkill(
         const Skill(
-          id: '1',
+          id: skillId,
           name: 'Programming',
           description: 'Improve programming skills',
           category: SkillCategory.intellectual,
@@ -33,12 +48,16 @@ void main() {
       );
 
       activityNotifier.addActivity(
-        const SkillActivity(id: '1', skillId: '1', title: 'Practice coding'),
+        const SkillActivity(
+          id: activityId,
+          skillId: skillId,
+          title: 'Practice coding',
+        ),
       );
 
-      expect(activityNotifier.isActivityScheduledToday('1'), isTrue);
+      expect(activityNotifier.isActivityScheduledToday(activityId), isTrue);
 
-      activityNotifier.completeActivity('1');
+      activityNotifier.completeActivity(activityId);
 
       expect(activityNotifier.completions.length, 1);
     });
@@ -49,7 +68,7 @@ void main() {
 
       skillNotifier.addSkill(
         const Skill(
-          id: '1',
+          id: skillId,
           name: 'Programming',
           description: 'Improve programming skills',
           category: SkillCategory.intellectual,
@@ -58,8 +77,8 @@ void main() {
 
       activityNotifier.addActivity(
         const SkillActivity(
-          id: '1',
-          skillId: '1',
+          id: activityId,
+          skillId: skillId,
           title: 'Practice coding',
           scheduledDays: [1], // Monday
         ),
@@ -75,18 +94,18 @@ void main() {
         container.read(dateProvider).nextDay();
       }
 
-      expect(activityNotifier.isActivityScheduledToday('1'), isTrue);
+      expect(activityNotifier.isActivityScheduledToday(activityId), isTrue);
 
-      activityNotifier.completeActivity('1');
+      activityNotifier.completeActivity(activityId);
 
       expect(activityNotifier.completions.length, 1);
 
       // Advances to Tuesday.
       container.read(dateProvider).nextDay();
 
-      expect(activityNotifier.isActivityScheduledToday('1'), isFalse);
+      expect(activityNotifier.isActivityScheduledToday(activityId), isFalse);
 
-      activityNotifier.completeActivity('1');
+      activityNotifier.completeActivity(activityId);
 
       expect(activityNotifier.completions.length, 1);
     });
@@ -97,7 +116,7 @@ void main() {
 
       skillNotifier.addSkill(
         const Skill(
-          id: '1',
+          id: skillId,
           name: 'Programming',
           description: 'Improve programming skills',
           category: SkillCategory.intellectual,
@@ -106,8 +125,8 @@ void main() {
 
       activityNotifier.addActivity(
         const SkillActivity(
-          id: '1',
-          skillId: '1',
+          id: activityId,
+          skillId: skillId,
           title: 'Practice coding',
           expReward: 20,
           scheduledDays: [1], // Monday
@@ -124,10 +143,10 @@ void main() {
         container.read(dateProvider).nextDay();
       }
 
-      activityNotifier.completeActivity('1');
+      activityNotifier.completeActivity(activityId);
 
       expect(activityNotifier.completions, isEmpty);
-      expect(skillNotifier.getSkill('1')!.exp, 0);
+      expect(skillNotifier.getSkill(skillId)!.exp, 0);
       expect(container.read(playerProvider).player.exp, 0);
     });
   });
