@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:ikigai/models/skill.dart';
 import 'package:ikigai/providers/skill_provider.dart';
@@ -8,7 +7,7 @@ import 'package:ikigai/providers/date_provider.dart';
 import 'package:ikigai/providers/skill_activity_provider.dart';
 import 'package:ikigai/providers/scroll_to_top_provider.dart';
 import 'package:ikigai/widgets/app_card.dart';
-import 'package:ikigai/widgets/app_progress_bar.dart';
+import 'package:ikigai/widgets/skill_tile.dart';
 
 class SkillsScreen extends ConsumerStatefulWidget {
   const SkillsScreen({super.key});
@@ -68,26 +67,21 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                   )
                   .toList();
 
-              final completedCount = activities.where((activity) {
-                return todayCompletions.any(
-                  (completion) => completion.activityId == activity.id,
-                );
-              }).length;
+              if (activities.isEmpty) return null;
 
-              return (
-                skill: skill,
-                activityCount: activities.length,
-                completedCount: completedCount,
+              final isComplete = activities.every(
+                (activity) => todayCompletions.any(
+                  (completion) => completion.activityId == activity.id,
+                ),
               );
+
+              return (skill: skill, isComplete: isComplete);
             })
-            .where((entry) => entry.activityCount > 0)
+            .whereType<({Skill skill, bool isComplete})>()
             .toList()
           ..sort((a, b) {
             // Prioritizes skills with unfinished activities.
-            final aCompleted = a.completedCount == a.activityCount;
-            final bCompleted = b.completedCount == b.activityCount;
-
-            return aCompleted == bCompleted ? 0 : (aCompleted ? 1 : -1);
+            return a.isComplete == b.isComplete ? 0 : (a.isComplete ? 1 : -1);
           });
 
     // Filters skills by the selected category.
@@ -231,18 +225,15 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
 
                     if (todayFocusSkills.isEmpty)
                       AppCard(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          child: Center(
-                            child: Text(
-                              'No activities scheduled for today.',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                            ),
+                        child: Center(
+                          child: Text(
+                            'No activities scheduled for today.',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ),
                       )
@@ -250,12 +241,9 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                       ...todayFocusSkills.map(
                         (entry) => Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildSkillCard(
-                            context,
-                            entry.skill,
-                            'Scheduled today',
-                            activityCount: entry.activityCount,
-                            completedCount: entry.completedCount,
+                          child: SkillTile(
+                            skill: entry.skill,
+                            status: 'Scheduled today',
                           ),
                         ),
                       ),
@@ -297,10 +285,9 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                       ...filteredSkills.map(
                         (skill) => Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: _buildSkillCard(
-                            context,
-                            skill,
-                            skillStatuses[skill.id]!,
+                          child: SkillTile(
+                            skill: skill,
+                            status: skillStatuses[skill.id]!,
                           ),
                         ),
                       ),
@@ -339,189 +326,6 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
               : colorScheme.onSurface,
         ),
         showCheckmark: false,
-      ),
-    );
-  }
-
-  // Builds a card displaying a skill's progression and activity status.
-  Widget _buildSkillCard(
-    BuildContext context,
-    Skill skill,
-    String status, {
-    int? activityCount,
-    int? completedCount,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final remainingExp = skill.expToNextLevel - skill.exp;
-    final isTodayFocus = activityCount != null && completedCount != null;
-    final isComplete = isTodayFocus && completedCount == activityCount;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final scheduledColor = isDark
-        ? Colors.green.shade300
-        : Colors.green.shade800;
-
-    final statusColor = switch (status) {
-      'Scheduled today' => Colors.green.withValues(alpha: 0.10),
-      'Available' => Colors.amber.withValues(alpha: 0.10),
-      _ => colorScheme.surfaceContainerHighest,
-    };
-
-    final statusTextColor = switch (status) {
-      'Scheduled today' => scheduledColor,
-      'Available' => isDark ? Colors.amber.shade300 : Colors.amber.shade800,
-      _ => colorScheme.onSurfaceVariant,
-    };
-
-    return AppCard(
-      onTap: () => context.push('/skills/${skill.id}'),
-      border: status == 'Scheduled today'
-          ? BorderSide(color: scheduledColor.withValues(alpha: 0.35))
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Activity availability status.
-          if (status.isNotEmpty) ...[
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: status == 'Scheduled today'
-                        ? scheduledColor.withValues(alpha: 0.35)
-                        : Colors.amber.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Text(
-                  status,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: statusTextColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 10),
-          ],
-
-          // Skill name and category.
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  skill.name,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: colorScheme.outlineVariant),
-                ),
-                child: Text(
-                  skill.category.displayName,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          if (skill.description.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              skill.description,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 16),
-
-          // Skill level and experience progress.
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Level ${skill.level}',
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              Text(
-                '${skill.exp} / ${skill.expToNextLevel} EXP',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 8),
-
-          AppProgressBar(value: skill.levelProgress),
-
-          const SizedBox(height: 6),
-
-          Text(
-            '$remainingExp EXP to next level',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-
-          // Displays today's activity completion when applicable.
-          if (isTodayFocus) ...[
-            const SizedBox(height: 12),
-            const Divider(height: 1),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(
-                  isComplete ? Icons.check_circle : Icons.circle_outlined,
-                  size: 16,
-                  color: isComplete
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    isComplete ? 'All activities completed' : 'View activities',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Text(
-                  '$completedCount / $activityCount completed',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: isComplete
-                        ? colorScheme.primary
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
       ),
     );
   }

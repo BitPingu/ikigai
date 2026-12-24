@@ -48,6 +48,14 @@ class QuestTile extends ConsumerWidget {
       skillProvider.select((notifier) => notifier.skills),
     );
 
+    final skillLabel = currentQuest.skillIds.length == 1
+        ? skills
+                  .where((skill) => skill.id == currentQuest.skillIds.first)
+                  .map((skill) => skill.name)
+                  .firstOrNull ??
+              'Deleted skill'
+        : '${currentQuest.skillIds.length} skills';
+
     final difficultyColor = switch (currentQuest.difficulty) {
       QuestDifficulty.easy => Colors.green,
       QuestDifficulty.medium => Colors.amber,
@@ -61,163 +69,126 @@ class QuestTile extends ConsumerWidget {
         ? difficultyColor.shade300
         : difficultyColor.shade800;
 
-    // Displays the quest as an individual card.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: AppCard(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
+        onTap: currentQuest.isDone
+            ? null
+            : () {
+                context.push('/new-quest/${currentQuest.id}');
+              },
         child: AnimatedOpacity(
           opacity: currentQuest.isDone ? 0.55 : 1.0,
           duration: const Duration(milliseconds: 200),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Makes the quest details tappable to open the edit screen.
               Expanded(
-                child: InkWell(
-                  onTap: currentQuest.isDone
-                      ? null
-                      : () {
-                          context.push('/new-quest/${currentQuest.id}');
-                        },
-                  borderRadius: BorderRadius.circular(8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Displays the quest title.
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Displays the quest title.
+                    Text(
+                      currentQuest.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: currentQuest.isDone
+                            ? colorScheme.onSurfaceVariant
+                            : colorScheme.onSurface,
+                        decoration: currentQuest.isDone
+                            ? TextDecoration.lineThrough
+                            : TextDecoration.none,
+                      ),
+                    ),
+
+                    // Displays the quest description.
+                    if (currentQuest.description.isNotEmpty) ...[
+                      const SizedBox(height: 4),
                       Text(
-                        currentQuest.title,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: currentQuest.isDone
-                              ? colorScheme.onSurfaceVariant
-                              : colorScheme.onSurface,
-                          decoration: currentQuest.isDone
-                              ? TextDecoration.lineThrough
-                              : TextDecoration.none,
+                        currentQuest.description,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
+                    ],
 
-                      // Displays the quest description when available.
-                      if (currentQuest.description.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          currentQuest.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colorScheme.onSurfaceVariant),
-                        ),
-                      ],
+                    const SizedBox(height: 8),
 
-                      const SizedBox(height: 10),
-
-                      // Displays the difficulty badge.
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: difficultyColor.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: difficultyColor.withValues(alpha: 0.25),
+                    // Displays the associated skill, difficulty, and EXP rewards.
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (currentQuest.skillIds.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: colorScheme.outlineVariant,
+                              ),
+                            ),
+                            child: Text(
+                              skillLabel,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: difficultyColor.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            currentQuest.difficulty.displayName,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: difficultyTextColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
                           ),
                         ),
-                        child: Text(
-                          currentQuest.difficulty.displayName,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: difficultyTextColor,
-                                fontWeight: FontWeight.w600,
-                              ),
+                        _buildRewardLabel(
+                          context,
+                          Icons.star_outline,
+                          '${currentQuest.playerExpReward}',
                         ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // Displays the EXP rewards.
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 4,
-                        children: [
+                        if (currentQuest.skillExpReward > 0)
                           _buildRewardLabel(
                             context,
-                            Icons.star_outline,
-                            '${currentQuest.playerExpReward} Player EXP',
+                            Icons.auto_awesome_outlined,
+                            '${currentQuest.skillExpReward}',
                           ),
-                          if (currentQuest.skillExpReward > 0)
-                            _buildRewardLabel(
-                              context,
-                              Icons.auto_awesome_outlined,
-                              '${currentQuest.skillExpReward} Skill EXP',
-                            ),
-                        ],
-                      ),
-
-                      // Displays the skills associated with this quest.
-                      if (currentQuest.skillIds.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          currentQuest.skillIds.length == 1
-                              ? 'Skill developed'
-                              : 'Skills developed',
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: currentQuest.skillIds.map((skillId) {
-                            final skill = skills.where(
-                              (item) => item.id == skillId,
-                            );
-
-                            if (skill.isEmpty) return const SizedBox.shrink();
-
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: colorScheme.outlineVariant,
-                                ),
-                              ),
-                              child: Text(
-                                skill.first.name,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
 
               const SizedBox(width: 8),
 
-              // Displays the circular quest completion button.
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
+              // Quest completion button.
+              InkWell(
                 onTap: currentQuest.isDone ? null : onClicked,
+                customBorder: const CircleBorder(),
                 child: SizedBox(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   child: Center(
                     child: Container(
                       width: 24,
@@ -264,13 +235,13 @@ class QuestTile extends ConsumerWidget {
       children: [
         Icon(
           icon,
-          size: 15,
+          size: 14,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 3),
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
